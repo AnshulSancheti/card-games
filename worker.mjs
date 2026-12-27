@@ -1,12 +1,22 @@
-function engine(){
+function engine(randomIndex){
  const ranks='A 2 3 4 5 6 7 8 9 10 J Q K'.split(' ')
  const rank=c=>ranks[c>>2]
- function deal(names){
-  const d=Array.from({length:52},(_,i)=>i)
-  for(let i=51;i;i--){
-   const j=Math.floor(Math.random()*(i+1))
+ function uniform(n){
+  const limit=2**32-(2**32%n)
+  const word=new Uint32Array(1)
+  do{crypto.getRandomValues(word)}while(word[0]>=limit)
+  return word[0]%n
+ }
+ function shuffled(input){
+  const d=[...input]
+  for(let i=d.length-1;i>0;i--){
+   const j=(randomIndex||uniform)(i+1)
    ;[d[i],d[j]]=[d[j],d[i]]
   }
+  return d
+ }
+ function deal(names){
+  const d=shuffled(Array.from({length:52},(_,i)=>i))
   return {names,hands:names.map((_,i)=>d.filter((_,j)=>j%names.length===i)),turn:0,pile:[],last:null,msg:names[0]+(names[0]==='You'?' lead.':' leads.')+' Choose a rank.',rev:1}
  }
  function view(g,i){
@@ -47,8 +57,9 @@ function engine(){
     g.msg+=' ('+passes+'/'+hands.length+' passes)'
    }
   }else if(action==='play'&&!final&&ranks.includes(r)&&(!last||last.r===r)&&Array.isArray(cards)&&cards.length>=1&&new Set(cards).size===cards.length&&cards.every(c=>h.includes(c))){
-   g.last={by:i,cards,r,open:true}
-   g.pile.push(...cards)
+   const batch=shuffled(cards)
+   g.last={by:i,cards:batch,r,open:true}
+   g.pile.push(...batch)
    g.hands[i]=h.filter(c=>!cards.includes(c))
    g.turn=next
    g.msg=names[i]+' claimed '+cards.length+' × '+r+'.'
@@ -146,7 +157,7 @@ h1,h2{font:italic 900 54px/.95 Georgia,serif;margin:12px auto;letter-spacing:-2p
 </style>
 <header><b><span>♠</span> CARD CLUB</b><button class=small id=help>ⓘ &nbsp; How to play</button></header>
 <main></main><footer><span>♠ &nbsp; ♥ &nbsp; ♣ &nbsp; ♦</span><span id=status>BLUFF &nbsp; / &nbsp; 01</span></footer><div role=alert id=error></div>
-<dialog><h2>How to play</h2><p>Be first to empty your hand. A standard deck is split between all players.</p><p><b>Lead.</b> Pick a rank and play any number of cards face down. You can lie about their rank.</p><p><b>Follow.</b> Claim the same rank, pass, or challenge cards played on the immediately preceding turn. A pass closes that challenge. Everyone must pass in a row, including the last person who played cards. Playing more cards resets the count. After everyone passes, discard the pile and let the last person who played cards lead again.</p><p><b>Call bluff.</b> Choose one face-down card. If it matches the claim, you take the entire pile. Otherwise the player who made the claim takes it. The other cards stay hidden. The winner of the challenge leads.</p><p>On a final claim, the next player must accept or challenge before the game ends.</p><form method=dialog><button class="big gold">Got it</button></form></dialog>
+<dialog><h2>How to play</h2><p>Be first to empty your hand. A standard deck is split between all players.</p><p><b>Lead.</b> Pick a rank and play any number of cards face down. Each play is shuffled automatically. You can lie about the rank.</p><p><b>Follow.</b> Claim the same rank, pass, or challenge cards played on the immediately preceding turn. A pass closes that challenge. Everyone must pass in a row, including the last person who played cards. Playing more cards resets the count. After everyone passes, discard the pile and let the last person who played cards lead again.</p><p><b>Call bluff.</b> Choose one face-down card. If it matches the claim, you take the entire pile. Otherwise the player who made the claim takes it. The other cards stay hidden. The winner of the challenge leads.</p><p>On a final claim, the next player must accept or challenge before the game ends.</p><form method=dialog><button class="big gold">Got it</button></form></dialog>
 <dialog id=pick><div class=eyebrow>Call bluff</div><h2>Pick one card</h2><p></p><div id=options></div><form method=dialog><button class=link>Cancel</button></form></dialog>
 <template id=landing><section id=home>
 <svg class=art viewBox="0 0 360 242" aria-hidden=true>
@@ -315,7 +326,7 @@ function client(E){
   if(a==='call'){
    const {last}=v
    if(!last?.open||busy)return error('Syncing. Try again.')
-   $('#pick p').textContent=v.names[last.by]+' claimed '+last.n+' × '+last.r+'. If you flip a matching card, you take all '+v.size+'.'
+   $('#pick p').textContent=v.names[last.by]+' claimed '+last.n+' × '+last.r+'. Cards are shuffled. Match the rank and you take all '+v.size+'.'
    $('#options').innerHTML=Array.from({length:last.n},(_,i)=>button('pick'+i,i+1,'back')).join('')
    picker.showModal()
    $('#options').scrollTop=0
