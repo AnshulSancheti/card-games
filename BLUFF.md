@@ -1,0 +1,15 @@
+# Bluff!
+
+[Play online](https://card-games.intelligentape.online)
+
+Play solo against three bots or create a room and share its URL or six-character code. Use distinct browser profiles or devices for each player. Refresh the same URL in the same profile to reconnect. Anyone with the code can join before the deal.
+
+The host deals to 2–6 players. Choose a rank and submit 1–4 cards. Later plays must claim the same rank until the pile clears. Only the next player can challenge the most recent play. All other players passing discards the pile. Challenge a final play or accept the win.
+
+## Development
+
+Run `node test.mjs` with Node 22+. No packages are required. The tests exercise the browser game engine and a simulated Room storage adapter.
+
+The ES module Worker entry point is `worker.mjs`. It serves the page, validates requests and exports the Room Durable Object. Bind ROOMS to Room with a SQLite migration (v1, already applied on the deployed Worker card-games). Compatibility date 2026-03-01. The live Worker was deployed directly via Cloudflare's API. Git pushes alone do not deploy changes.
+
+Active tabs poll every 2.2 seconds. Rooms expire two hours after the last non-sync action. Leaving explicitly ends the current deal for everyone. Closing the tab preserves the seat until the room expires. There is no turn timeout.
