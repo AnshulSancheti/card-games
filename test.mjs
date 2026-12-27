@@ -63,3 +63,30 @@ assert(E.move(g,2,{action:'play',cards:g.hands[2],r:'K',rev:3}))
 assert(E.view(g,0).last.open)
 console.log('All five picks, older pile, final play, unlimited hand and pass checks passed')
 
+
+for(let n=2;n<=6;n++){
+ const table=E.deal(Array.from({length:n},(_,i)=>'P'+i))
+ const play=()=>assert(E.move(table,table.turn,{action:'play',r:'Q',cards:[table.hands[table.turn][0]],rev:table.rev}))
+ const pass=()=>assert(E.move(table,table.turn,{action:'pass',rev:table.rev}))
+ play()
+ for(let k=1;k<n;k++)pass()
+ assert.equal(table.turn,0)
+ assert.equal(table.pile.length,1)
+ assert(!table.last.open)
+ play()
+ assert.equal(table.pile.length,2)
+ if(n>2)pass()
+ play()
+ const leader=table.last.by
+ for(let k=1;k<n;k++){
+  pass()
+  assert.equal(table.pile.length,3)
+  assert.equal(table.last.r,'Q')
+ }
+ assert.equal(table.turn,leader)
+ pass()
+ assert.equal(table.pile.length,0)
+ assert.equal(table.last,null)
+ assert.equal(table.turn,leader)
+}
+console.log('Full-table passing and pass resets verified for 2–6 players')
