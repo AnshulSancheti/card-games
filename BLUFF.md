@@ -4,7 +4,7 @@
 
 Play solo against three bots or create a room and share its URL or six-character code. Use distinct browser profiles or devices for each player. Refresh the same URL in the same profile to reconnect. Anyone with the code can join before the deal.
 
-The host deals to 2–6 players. Choose a rank and submit 1–4 cards. Later plays must claim the same rank until the pile clears. Only the next player can challenge the most recent play. All other players passing discards the pile. Challenge a final play or accept the win.
+The host deals to 2–6 players. Choose a rank and submit any number of cards from one to your entire hand. Later plays must claim the same rank until the pile clears. Only the player immediately following a play can challenge it. A pass closes the challenge. Pick one face-down card from that play. A matching rank makes the challenger take the entire pile, even if other cards were bluffs. A mismatch makes the player who submitted the cards take it. Only the chosen card is revealed. All other players passing discards the pile. Challenge a final play or accept the win.
 
 ## Development
 
