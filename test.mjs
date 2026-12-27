@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import worker,{Room} from './worker.mjs'
 const page=await (await worker.fetch(new Request('https://test/'))).text()
-const E=Function('return ('+page.split(')((').at(-1).split(')())</script>')[0]+')()')()
+const makeEngine=Function('return ('+page.split(')((').at(-1).split(')())</script>')[0]+')')()
+const E=makeEngine()
 for(let n=2;n<=6;n++){
  for(let round=0;round<100;round++){
   const g=E.deal(Array.from({length:n},(_,i)=>String(i)))
@@ -42,15 +43,16 @@ for(const pick of [0,1,2,3,4]){
  g.hands=[[3,6],[0,1,2,48,49],[7,8]]
  assert(E.move(g,0,{action:'play',cards:[3],r:'A',rev:1}))
  assert(E.move(g,1,{action:'play',cards:[0,1,2,48,49],r:'A',rev:2}))
+ const batch=g.last.cards.slice()
  assert.equal(E.view(g,2).last.n,5)
  for(const invalid of [-1,5,0.5,undefined,'0',null]){
   assert(!E.move(g,2,{action:'call',pick:invalid,rev:3}))
  }
  assert(E.move(g,2,{action:'call',pick,rev:3}))
- const matched=pick<3
+ const matched=E.rank(batch[pick])==='A'
  const loser=matched?2:1
- assert.deepEqual(g.reveal,{card:[0,1,2,48,49][pick],pick,claim:'A',loser,total:6})
- assert.deepEqual(g.hands[loser].slice(-6),[3,0,1,2,48,49])
+ assert.deepEqual(g.reveal,{card:batch[pick],pick,claim:'A',loser,total:6})
+ assert.deepEqual(g.hands[loser].slice(-6),[3,...batch])
  assert.equal(g.winner,matched?1:undefined)
  assert.equal(g.pile.length,0)
 }
@@ -90,3 +92,32 @@ for(let n=2;n<=6;n++){
  assert.equal(table.turn,leader)
 }
 console.log('Full-table passing and pass resets verified for 2–6 players')
+
+// Enumerate every possible sequence of Fisher-Yates swaps for five distinct cards.
+const positions=[0,0,0,0,0], orders=new Set()
+for(let k=0;k<120;k++){
+ let choices=k
+ const engine=makeEngine(n=>{
+  const j=choices%n
+  choices=Math.floor(choices/n)
+  return j
+ })
+ const cards=Object.freeze([4,5,6,7,8])
+ const table=E.deal(['A','B','C'])
+ table.hands=[[20,21],[...cards,10],[30]]
+ assert(engine.move(table,0,{action:'play',cards:[20],r:'2',rev:1}))
+ assert(engine.move(table,1,{action:'play',cards,r:'2',rev:2}))
+ const order=table.last.cards.slice()
+ orders.add(order.join(','))
+ positions[order.indexOf(8)]++
+ assert.deepEqual(table.pile,[20,...order])
+ assert.deepEqual(order.slice().sort((a,b)=>a-b),cards)
+ assert(!('cards' in engine.view(table,2).last))
+ const pick=k%5
+ assert(engine.move(table,2,{action:'call',pick,rev:3}))
+ assert.equal(table.reveal.card,order[pick])
+ assert.equal(table.reveal.loser,order[pick]===8?1:2)
+}
+assert.equal(orders.size,120)
+assert.deepEqual(positions,[24,24,24,24,24])
+console.log('All 120 orders verified. Three positions:',positions)
