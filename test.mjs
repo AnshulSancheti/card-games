@@ -33,5 +33,33 @@ assert((await act(0,'play',{rev,cards:[b.hand[0]],r:'K'})).error)
 await act(0,'play',{rev,cards:[c],r:E.rank(c)==='A'?'K':'A'})
 const state=await act(1,'sync')
 assert.equal(state.last.cards,undefined)
-assert.deepEqual((await act(1,'call',{rev:state.rev})).counts,[26,26])
+assert.deepEqual((await act(1,'call',{rev:state.rev,pick:0})).counts,[26,26])
 console.log('500 complete games and room checks passed')
+
+new Function(page.split('<script>')[1].split('</script>')[0])
+for(const pick of [0,1,2,3,4]){
+ const g=E.deal(['Opener','Dealer','Caller'])
+ g.hands=[[3,6],[0,1,2,48,49],[7,8]]
+ assert(E.move(g,0,{action:'play',cards:[3],r:'A',rev:1}))
+ assert(E.move(g,1,{action:'play',cards:[0,1,2,48,49],r:'A',rev:2}))
+ assert.equal(E.view(g,2).last.n,5)
+ for(const invalid of [-1,5,0.5,undefined,'0',null]){
+  assert(!E.move(g,2,{action:'call',pick:invalid,rev:3}))
+ }
+ assert(E.move(g,2,{action:'call',pick,rev:3}))
+ const matched=pick<3
+ const loser=matched?2:1
+ assert.deepEqual(g.reveal,{card:[0,1,2,48,49][pick],pick,claim:'A',loser,total:6})
+ assert.deepEqual(g.hands[loser].slice(-6),[3,0,1,2,48,49])
+ assert.equal(g.winner,matched?1:undefined)
+ assert.equal(g.pile.length,0)
+}
+const g=E.deal(['A','B','C'])
+assert(E.move(g,0,{action:'play',r:'K',cards:g.hands[0].slice(0,12),rev:1}))
+assert(E.move(g,1,{action:'pass',rev:2}))
+assert(!E.view(g,2).last.open)
+assert(!E.move(g,2,{action:'call',pick:0,rev:3}))
+assert(E.move(g,2,{action:'play',cards:g.hands[2],r:'K',rev:3}))
+assert(E.view(g,0).last.open)
+console.log('All five picks, older pile, final play, unlimited hand and pass checks passed')
+
