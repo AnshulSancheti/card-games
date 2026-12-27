@@ -32,12 +32,19 @@ function engine(){
    if(final&&!lie)g.winner=last.by
   }else if(action==='pass'&&last){
    last.open=false
-   if(final)g.winner=last.by
    g.turn=next
    g.msg=names[i]+' passed.'
-   if(next===last.by){
-    g.msg+=' Pile cleared. '+names[next]+(names[next]==='You'?' lead.':' leads.')
+   // Turns run clockwise. The last contributor passes last in a full orbit.
+   if(final){
+    g.winner=last.by
+    g.msg=names[i]+' accepted the final claim.'
+   }else if(i===last.by){
+    g.turn=last.by
+    g.msg='Everyone passed. Pile cleared. '+names[i]+(names[i]==='You'?' lead.':' leads.')
     g.pile=[];g.last=null
+   }else{
+    const passes=(i-last.by+hands.length)%hands.length
+    g.msg+=' ('+passes+'/'+hands.length+' passes)'
    }
   }else if(action==='play'&&!final&&ranks.includes(r)&&(!last||last.r===r)&&Array.isArray(cards)&&cards.length>=1&&new Set(cards).size===cards.length&&cards.every(c=>h.includes(c))){
    g.last={by:i,cards,r,open:true}
@@ -139,7 +146,7 @@ h1,h2{font:italic 900 54px/.95 Georgia,serif;margin:12px auto;letter-spacing:-2p
 </style>
 <header><b><span>♠</span> CARD CLUB</b><button class=small id=help>ⓘ &nbsp; How to play</button></header>
 <main></main><footer><span>♠ &nbsp; ♥ &nbsp; ♣ &nbsp; ♦</span><span id=status>BLUFF &nbsp; / &nbsp; 01</span></footer><div role=alert id=error></div>
-<dialog><h2>How to play</h2><p>Be first to empty your hand. A standard deck is split between all players.</p><p><b>Lead.</b> Pick a rank and play any number of cards face down. You can lie about their rank.</p><p><b>Follow.</b> Claim the same rank, pass, or challenge cards played on the immediately preceding turn. A pass closes that challenge. If everyone passes, discard the pile. The last player to play leads again.</p><p><b>Call bluff.</b> Choose one face-down card. If it matches the claim, you take the entire pile. Otherwise the player who made the claim takes it. The other cards stay hidden. The winner of the challenge leads.</p><p>On a final claim, the next player must accept or challenge before the game ends.</p><form method=dialog><button class="big gold">Got it</button></form></dialog>
+<dialog><h2>How to play</h2><p>Be first to empty your hand. A standard deck is split between all players.</p><p><b>Lead.</b> Pick a rank and play any number of cards face down. You can lie about their rank.</p><p><b>Follow.</b> Claim the same rank, pass, or challenge cards played on the immediately preceding turn. A pass closes that challenge. Everyone must pass in a row, including the last person who played cards. Playing more cards resets the count. After everyone passes, discard the pile and let the last person who played cards lead again.</p><p><b>Call bluff.</b> Choose one face-down card. If it matches the claim, you take the entire pile. Otherwise the player who made the claim takes it. The other cards stay hidden. The winner of the challenge leads.</p><p>On a final claim, the next player must accept or challenge before the game ends.</p><form method=dialog><button class="big gold">Got it</button></form></dialog>
 <dialog id=pick><div class=eyebrow>Call bluff</div><h2>Pick one card</h2><p></p><div id=options></div><form method=dialog><button class=link>Cancel</button></form></dialog>
 <template id=landing><section id=home>
 <svg class=art viewBox="0 0 360 242" aria-hidden=true>
