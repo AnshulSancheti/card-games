@@ -11,24 +11,27 @@ function engine(){
  }
  function view(g,i){
   const {names,hands,turn,pile,last,msg,rev,winner,reveal}=g
-  return {names,hand:[...hands[i]].sort((a,b)=>a-b),counts:hands.map(h=>h.length),turn,size:pile.length,last:last&&{by:last.by,n:last.cards.length,r:last.r},msg,rev,winner,reveal,me:i}
+  return {names,hand:[...hands[i]].sort((a,b)=>a-b),counts:hands.map(h=>h.length),turn,size:pile.length,last:last&&{by:last.by,n:last.cards.length,r:last.r,open:!!last.open},msg,rev,winner,reveal,me:i}
  }
- function move(g,i,{action,cards,r,rev}){
+ function move(g,i,{action,cards,r,rev,pick}){
   const {turn,hands,last,names,pile}=g
   if(i!==turn||g.winner!=null||rev!==g.rev)return false
   const h=hands[i],final=last&&!hands[last.by].length
   const next=(i+1)%hands.length
   let reveal=null
-  if(action==='call'&&last){
-   const lie=last.cards.some(c=>rank(c)!==last.r)
+  if(action==='call'&&last?.open){
+   if(!Number.isInteger(pick)||pick<0||pick>=last.cards.length)return false
+   const card=last.cards[pick]
+   const lie=rank(card)!==last.r
    const loser=lie?last.by:i
-   reveal=last.cards
+   reveal={card,pick,loser,claim:last.r,total:pile.length}
    hands[loser].push(...pile)
    g.turn=lie?i:last.by
-   g.msg=names[i]+' called bluff. '+(lie?'Caught! ':'Honest play! ')+names[loser]+' picked up '+pile.length+'.'
+   g.msg=names[i]+' picked card '+(pick+1)+'. '+(lie?'Bluff caught! ':'Rank matched! ')+names[loser]+' picked up '+pile.length+'.'
    g.last=null;g.pile=[]
    if(final&&!lie)g.winner=last.by
   }else if(action==='pass'&&last){
+   last.open=false
    if(final)g.winner=last.by
    g.turn=next
    g.msg=names[i]+' passed.'
@@ -36,8 +39,8 @@ function engine(){
     g.msg+=' Pile cleared. '+names[next]+(names[next]==='You'?' lead.':' leads.')
     g.pile=[];g.last=null
    }
-  }else if(action==='play'&&!final&&ranks.includes(r)&&(!last||last.r===r)&&Array.isArray(cards)&&cards.length>=1&&cards.length<=4&&new Set(cards).size===cards.length&&cards.every(c=>h.includes(c))){
-   g.last={by:i,cards,r}
+  }else if(action==='play'&&!final&&ranks.includes(r)&&(!last||last.r===r)&&Array.isArray(cards)&&cards.length>=1&&new Set(cards).size===cards.length&&cards.every(c=>h.includes(c))){
+   g.last={by:i,cards,r,open:true}
    g.pile.push(...cards)
    g.hands[i]=h.filter(c=>!cards.includes(c))
    g.turn=next
@@ -50,7 +53,7 @@ function engine(){
   const rnd=Math.random
   const r=last?.r||rank(hand[Math.floor(rnd()*hand.length)])
   const matches=hand.filter(c=>rank(c)===r)
-  if(last&&(matches.length+last.n>4||rnd()<(counts[last.by]===0?.78:.08+last.n*.07)))return {action:'call',rev}
+  if(last?.open&&(matches.length+last.n>4||rnd()<(counts[last.by]===0?.78:.08+last.n*.07)))return {action:'call',rev,pick:Math.floor(rnd()*last.n)}
   if(last&&(counts[last.by]===0||(!matches.length&&rnd()<.59)))return {action:'pass',rev}
   return {action:'play',r,cards:matches.length&&rnd()>.12?matches:hand.slice(0,rnd()<.75?1:2),rev}
  }
@@ -124,10 +127,20 @@ h1,h2{font:italic 900 54px/.95 Georgia,serif;margin:12px auto;letter-spacing:-2p
 .table{width:min(100%,940px)}.players,.hand,.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}.player{padding:10px 15px;border-radius:14px;background:#1e1039;border:1px solid #ffffff25;font-size:14px;overflow-wrap:anywhere}.player strong{color:#cfbde7;margin-left:9px}.active{outline:2px solid #ffc759;color:#ffda70}
 .felt{border-radius:150px;border:5px double #ba98ff6b;background:radial-gradient(#5d389c,#311c5b);box-shadow:inset 0 0 55px #14092988,0 8px 0 #150929;margin:20px auto;padding:22px 12px;max-width:740px}.back{width:63px;height:88px;margin:15px auto;display:grid;place-items:center;font-size:34px;border:3px solid #ffefd8;border-radius:8px;background:repeating-linear-gradient(45deg,#643bc1 0 4px,#764cd1 4px 6px);box-shadow:-4px 3px #a998cf,-7px 6px #776295;transform:rotate(9deg)}.empty{opacity:.55;background:none;border-style:dashed;box-shadow:none;transform:none}.hand{gap:6px;margin:22px auto 18px}.card{background:#fff6e6;color:#221834;width:60px;height:87px;border-radius:8px;box-shadow:0 4px #baa8ca;padding:5px;font:bold 23px Georgia;display:flex;flex-direction:column;align-items:start}.card span{font-size:34px;align-self:center}.red{color:#d03350}.card.selected,.card.selected:hover:enabled{transform:translateY(-11px);outline:3px solid #ffca55;background:#fff1ac}.card:disabled{opacity:1}.actions>*{padding:12px}.actions{gap:7px}.danger{background:#ae3464}
 @media(max-width:600px){header{height:60px}footer{height:36px}main{min-height:calc(100dvh - 96px)}.card{width:clamp(36px,11.5vw,56px);height:65px;font-size:19px}.card span{font-size:24px}.hand{gap:5px;row-gap:15px}.felt{border-radius:60px;padding:15px 10px;margin:16px 0;font-size:14px}.player{padding:8px;font-size:13px}.actions>*{padding:11px 9px;font-size:14px}.back{height:66px;width:48px}.players{gap:7px}}
+
+#pick{width:min(94vw,580px);text-align:center;padding:20px}
+#options{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;max-height:48dvh;overflow:auto;padding:10px 2px}
+#options .back{margin:0;transform:none;padding:0;font-size:23px;box-shadow:0 3px #ac94d9}
+#options .back:hover,#options .back:focus-visible{outline:3px solid #ffcc58;transform:translateY(-4px)}
+.felt .card{margin:14px auto;align-items:center;justify-content:center}
+.felt .card span{font-size:30px}
+.flying{position:fixed;z-index:8;margin:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <header><b><span>♠</span> CARD CLUB</b><button class=small id=help>ⓘ &nbsp; How to play</button></header>
 <main></main><footer><span>♠ &nbsp; ♥ &nbsp; ♣ &nbsp; ♦</span><span id=status>BLUFF &nbsp; / &nbsp; 01</span></footer><div role=alert id=error></div>
-<dialog><h2>How to play</h2><p>Be first to empty your hand. A standard deck is split between all players.</p><p><b>Lead.</b> Pick a rank and play 1–4 cards face down. You can lie about their rank.</p><p><b>Follow.</b> Claim the same rank, pass, or challenge the latest play. If everyone passes, discard the pile. The last player to play leads again.</p><p><b>Call bluff.</b> If any revealed card is wrong, the liar takes the whole pile. Otherwise you take it. The winner of the challenge leads.</p><p>On a final claim, the next player must accept or challenge before the game ends.</p><form method=dialog><button class="big gold">Got it</button></form></dialog>
+<dialog><h2>How to play</h2><p>Be first to empty your hand. A standard deck is split between all players.</p><p><b>Lead.</b> Pick a rank and play any number of cards face down. You can lie about their rank.</p><p><b>Follow.</b> Claim the same rank, pass, or challenge cards played on the immediately preceding turn. A pass closes that challenge. If everyone passes, discard the pile. The last player to play leads again.</p><p><b>Call bluff.</b> Choose one face-down card. If it matches the claim, you take the entire pile. Otherwise the player who made the claim takes it. The other cards stay hidden. The winner of the challenge leads.</p><p>On a final claim, the next player must accept or challenge before the game ends.</p><form method=dialog><button class="big gold">Got it</button></form></dialog>
+<dialog id=pick><div class=eyebrow>Call bluff</div><h2>Pick one card</h2><p></p><div id=options></div><form method=dialog><button class=link>Cancel</button></form></dialog>
 <template id=landing><section id=home>
 <svg class=art viewBox="0 0 360 242" aria-hidden=true>
 <defs><g id=paper><rect width="132" height="187" rx="13" fill="#d7bbda" y="5"/><rect width="132" height="187" rx="13" fill="#fff3d9" stroke="#251433" stroke-width="3"/></g>
@@ -151,6 +164,7 @@ function client(E){
  const $=s=>document.querySelector(s), main=$('main')
  $('#help').onclick=()=>$('dialog').showModal()
  const key=localStorage.bluffKey ||=crypto.randomUUID()
+ const picker=$('#pick')
  let code='',solo,v,chosen=[],busy=false,timer,toast,claim='A'
  const button=(id,label,cls='',off=false)=>`<button data-do="${id}" class="${cls}" ${off?'disabled':''}>${label}</button>`
  function error(msg){
@@ -158,7 +172,7 @@ function client(E){
   toast=setTimeout(()=>$('#error').textContent='',3600)
  }
  function home(){
-  clearTimeout(timer);code='';v=solo=null;chosen=[]
+  picker.close();clearTimeout(timer);code='';v=solo=null;chosen=[]
   history.replaceState(null,'','/')
   $('#status').textContent='BLUFF  /  01'
   main.innerHTML=$('#landing').innerHTML
@@ -187,7 +201,7 @@ function client(E){
    history.replaceState(null,'','/?room='+code)
    localStorage['joined'+code]='1'
    if(JSON.stringify(v)!==JSON.stringify(state)){
-    v=state;chosen=[];claim=v.last?.r||'A';draw()
+    update(state)
    }
    $('#status').textContent='ROOM  /  '+code
   }catch{
@@ -202,10 +216,57 @@ function client(E){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
  function step(m){
   if(!E.move(solo,solo.turn,m))return
-  v=E.view(solo,0);chosen=[];claim=v.last?.r||'A';draw()
+  update(E.view(solo,0))
   if(v.turn&&v.winner==null)timer=setTimeout(()=>step(E.bot(E.view(solo,solo.turn))),v.reveal?2500:1250)
  }
  function face(c){return E.rank(c)+'♣♦♥♠'[c%4]}
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ function fly(from,to,delay=0,duration=430){
+  if(!from||!to||reduced.matches)return
+  const card=document.createElement('div')
+  card.className='back flying'
+  card.textContent='♠'
+  document.body.append(card)
+  card.style.left=from.left+(from.width-card.offsetWidth)/2+'px'
+  card.style.top=from.top+(from.height-card.offsetHeight)/2+'px'
+  const x=to.left+to.width/2-from.left-from.width/2
+  const y=to.top+to.height/2-from.top-from.height/2
+  const anim=card.animate([
+   {transform:'scale(.55) rotate(-18deg)',opacity:0},
+   {transform:'translate('+x*.45+'px,'+(y*.45-32)+'px) rotate(-5deg)',opacity:1,offset:.45},
+   {transform:'translate('+x+'px,'+y+'px) scale(.78) rotate(10deg)',opacity:.2}
+  ],{duration,delay,fill:'both',easing:'ease-in-out'})
+  anim.onfinish=()=>card.remove()
+ }
+ function update(state){
+  const prev=v
+  const oldPile=$('.felt .back')?.getBoundingClientRect()
+  const selected=[...main.querySelectorAll('.selected')].map(el=>el.getBoundingClientRect())
+  picker.close()
+  v=state;chosen=[];claim=v.last?.r||'A';draw()
+  if(!v.hand||reduced.matches)return
+  const players=main.querySelectorAll('.player')
+  const pile=$('.felt .back')
+  const result=$('.result')
+  if(!prev?.hand||prev.winner!=null){
+   main.querySelectorAll('.hand .card').forEach((el,i)=>el.animate([
+    {transform:'translateY(-90px) rotate(-12deg)',opacity:0},{transform:'none',opacity:1}
+   ],{duration:340,delay:i*19,fill:'backwards',easing:'ease-out'}))
+  }else if(result){
+   const origin=result.getBoundingClientRect()
+   const dest=players[v.reveal.loser].getBoundingClientRect()
+   result.animate([{transform:'perspective(450px) rotateY(-90deg) scale(.8)'},{transform:'perspective(450px) rotateY(12deg) scale(1.18)'},{transform:'none'}],{duration:580,easing:'ease-out'})
+   for(let i=0;i<Math.min(5,v.reveal.total);i++)fly(origin,dest,850+i*65)
+   players[v.reveal.loser].animate([{background:'#ab326a',transform:'scale(1.12)'},{background:'#1e1039',transform:'none'}],{duration:560,delay:1260})
+  }else if(v.last?.open&&pile){
+   const from=players[v.last.by].getBoundingClientRect()
+   const dest=pile.getBoundingClientRect()
+   for(let i=0;i<Math.min(8,v.last.n);i++)fly(v.last.by===v.me?selected[i]||from:from,dest,i*45)
+   pile.animate([{transform:'rotate(0deg) scale(.8)'},{transform:'rotate(14deg) scale(1.12)'},{transform:'rotate(9deg)'}],{duration:360,delay:330})
+  }else if(oldPile&&!v.size&&prev.size){
+   fly(oldPile,{...oldPile.toJSON(),left:innerWidth+80})
+  }
+ }
  function draw(){
   const {me,names,hand,counts,turn,last,size,winner,msg,reveal}=v
   const exit=button('exit',solo?'End game':'Leave room','link')
@@ -220,11 +281,11 @@ function client(E){
   const players=names.map((n,i)=>`<div class="player ${turn===i?'active':''}">${i===me?'You':n}<strong>▤ ${counts[i]}</strong></div>`).join('')
   const controls=`${last?'':'<select aria-label="Claim rank" id=rank>'+E.ranks.map(r=>'<option '+(r===claim?'selected':'')+'>'+r+'</option>').join('')+'</select>'}
    ${final?'':button('play',chosen.length?'Play '+chosen.length+' × '+claim:'Play cards','gold',!chosen.length)}
-   ${last?button('pass',final?'Accept win':'Pass')+button('call','Call bluff','danger'):''}`
+   ${last?button('pass',final?'Accept win':'Pass')+(last.open?button('call','Call bluff','danger'):''):''}`
   main.innerHTML=`<section class=table><div class=players>${players}</div>
-   <div class=felt><div class=eyebrow>${last?(last.by===me?'You claim ':names[last.by]+' claims ')+last.n+' × '+last.r:'New pile'}</div>
-   <div class="back ${size?'':'empty'}">${size?'♠':'+'}</div>${size} ${size===1?'card':'cards'} in pile
-   <div role=status><p>${msg} ${reveal?' • '+reveal.map(face).join(' '):''}</p></div>
+   <div class=felt><div class=eyebrow>${reveal&&!Array.isArray(reveal)?'Claimed '+reveal.claim+' · revealed '+face(reveal.card):last&&!last.open?'Current rank · '+last.r:last?(last.by===me?'You claim ':names[last.by]+' claims ')+last.n+' × '+last.r:'New pile'}</div>
+   ${reveal&&!Array.isArray(reveal)?'<div class="card result '+([1,2].includes(reveal.card%4)?'red':'')+'">'+E.rank(reveal.card)+'<span>'+face(reveal.card).slice(-1)+'</span></div>':'<div class="back '+(size?'':'empty')+'">'+(size?'♠':'+')+'</div>'+size+(size===1?' card':' cards')+' in pile'}
+   <div role=status><p>${msg}</p></div>
    <b>${winner!=null?(winner===me?'You win!':names[winner]+' wins!'):mine?(final?'Last cards! Challenge or accept?':'Your turn'):names[turn]+'’s turn…'}</b></div>
    ${winner!=null?(solo||!me?button(solo?'solo':'start','Play again','gold'):'Waiting for host to deal again'): `
    <div class=eyebrow>Your hand · ${hand.length} cards</div>
@@ -233,13 +294,30 @@ function client(E){
    <div>${exit}</div></section>`
   if($('#rank'))$('#rank').onchange=e=>{claim=e.target.value;draw()}
  }
+ $('#options').onclick=e=>{
+  const id=e.target.closest('button')?.dataset.do
+  if(!id)return
+  if(busy)return error('Syncing. Try again.')
+  const m={action:'call',pick:Number(id.slice(4)),rev:v.rev}
+  picker.close()
+  if(solo)step(m);else send('call',m)
+ }
  main.onclick=async e=>{
   const a=e.target.closest('button')?.dataset.do
   if(!a)return
+  if(a==='call'){
+   const {last}=v
+   if(!last?.open||busy)return error('Syncing. Try again.')
+   $('#pick p').textContent=v.names[last.by]+' claimed '+last.n+' × '+last.r+'. If you flip a matching card, you take all '+v.size+'.'
+   $('#options').innerHTML=Array.from({length:last.n},(_,i)=>button('pick'+i,i+1,'back')).join('')
+   picker.showModal()
+   $('#options').scrollTop=0
+   return
+  }
   if(a==='home')home()
   else if(a==='friends'||a==='joinForm')form(a==='joinForm')
   else if(a==='solo'){
-   solo=E.deal(['You','Nova','Milo','Ivy']);v=E.view(solo,0);claim='A';chosen=[];draw()
+   solo=E.deal(['You','Nova','Milo','Ivy']);update(E.view(solo,0))
    $('#status').textContent='SOLO  /  3 BOTS'
   }else if(a==='create'||a==='join'){
    if(busy)return
@@ -258,9 +336,9 @@ function client(E){
   }else if(/^c\d+$/.test(a)){
    const c=Number(a.slice(1))
    if(chosen.includes(c))chosen=chosen.filter(x=>x!==c)
-   else if(chosen.length<4){chosen.push(c)}
-   else return error('Choose up to four cards.')
+   else chosen.push(c)
    draw()
+   if(chosen.includes(c)&&!reduced.matches)main.querySelector('[data-do="c'+c+'"]').animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(-11px)'}],{duration:175})
   }else{
    const m={action:a,cards:chosen,r:claim,rev:v.rev}
    if(solo)step(m);else await send(a,m)
